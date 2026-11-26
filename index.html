@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1d3557">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Yakıt Defteri">
+<title>Yakıt Defteri</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: kısa, net, garaj defteri; motorcunun cebinde
+   IDEA: motosiklet gösterge paneli + benzinci fişi
+   PICTURE: büyük yarım daire yakıt göstergesi, son tüketim iğneyle
+   COLOUR and TYPE: asfalt/kâğıt zemin, pompa kırmızısı vurgu, gece mavisi destek; Barlow Condensed rakamlar
+   LAYOUT: tek sütun telefon; gösterge, yeni dolum, özet, istasyonlar, geçmiş */
+:root{color-scheme:light dark;
+--bg:light-dark(#eceae6,#111214);--panel:light-dark(#ffffff,#1b1c1f);--ink:light-dark(#151619,#ecebe7);
+--mute:light-dark(#66655f,#9c9a94);--line:light-dark(#dcd9d3,#2c2d31);--red:light-dark(#d4301c,#ff5b45);
+--blue:light-dark(#1d3557,#9dbbe4);--soft:light-dark(#f6f5f2,#232428);--ok:light-dark(#1d3557,#9dbbe4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;
+padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:620px;margin:0 auto;padding:18px 16px 60px}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
+h1{font-size:34px;line-height:1.05;margin:4px 0 2px;font-weight:700}
+h2{font-size:24px;line-height:1.1;margin:0 0 12px;font-weight:600}
+.sub{color:var(--mute);font-size:14px;margin:0 0 16px}
+.card{background:var(--panel);border-radius:22px;padding:18px;margin-bottom:14px;border:1px solid var(--line)}
+.hero{background:var(--blue);color:light-dark(#fff,#0f1a2a);border:0;padding:20px 18px 18px}
+.hero .lbl{opacity:.8;font-size:14px}
+.gauge{width:100%;max-width:340px;display:block;margin:4px auto 0}
+.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:clamp(52px,16vw,76px);font-weight:700;line-height:1;text-align:center;margin-top:-14px}
+.big small{font-size:22px;font-weight:600;margin-left:4px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px;text-align:center}
+.trio div{background:light-dark(rgba(255,255,255,.12),rgba(0,0,0,.12));border-radius:14px;padding:10px 4px}
+.trio b{display:block;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:26px;line-height:1.1;white-space:nowrap}
+.trio span{font-size:13px;opacity:.85}
+.delta{text-align:center;font-size:14px;margin-top:6px;opacity:.9}
+.btn{appearance:none;border:0;border-radius:16px;min-height:50px;padding:0 18px;font:600 17px Barlow,sans-serif;cursor:pointer;
+background:var(--red);color:#fff;width:100%}
+.btn.ghost{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.btn.sm{min-height:44px;width:auto;font-size:15px;padding:0 14px}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.row:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn[disabled]{opacity:.5}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid .full{grid-column:1/-1}
+label{display:block;font-size:14px;color:var(--mute);font-weight:500}
+input,select,textarea{width:100%;font:16px Barlow,sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);
+border-radius:12px;min-height:46px;padding:10px 12px;margin-top:4px}
+textarea{min-height:110px;font-size:13px;font-family:ui-monospace,monospace}
+.check{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:16px;min-height:44px}
+.check input{width:24px;height:24px;min-height:0;margin:0;accent-color:var(--red)}
+.scan{display:flex;gap:12px;align-items:center;background:var(--soft);border:1.5px dashed var(--line);border-radius:16px;padding:12px;margin-bottom:14px}
+.scan img{width:58px;height:58px;object-fit:cover;border-radius:10px;flex:none;display:none}
+.scan p{margin:0;font-size:14px;color:var(--mute);flex:1}
+.status{font-size:14px;margin:8px 0 0;min-height:20px}
+.status.err{color:var(--red)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stats div{background:var(--soft);border-radius:14px;padding:12px}
+.stats b{display:block;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:28px;line-height:1.1;white-space:nowrap}
+.stats span{font-size:13px;color:var(--mute)}
+.st{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 0;border-top:1px solid var(--line)}
+.st:first-of-type{border-top:0}
+.st .n{font-weight:600}.st .v{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:22px;text-align:right;white-space:nowrap}
+.st .m{font-size:13px;color:var(--mute);grid-column:1/-1}
+.bar{grid-column:1/-1;height:8px;border-radius:6px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue);border-radius:6px}
+.st.best .bar i{background:var(--red)}
+.tag{display:inline-block;font-size:12px;font-weight:600;background:var(--red);color:#fff;border-radius:8px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 4px;border-top:1px solid var(--line);cursor:pointer;border-radius:8px}
+.row:first-child{border-top:0}
+.row .t{font-weight:600}.row .r{text-align:right;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:20px;white-space:nowrap}
+.row .m{font-size:13px;color:var(--mute)}.row .m2{font-size:13px;color:var(--mute);text-align:right;white-space:nowrap}
+.empty{text-align:center;color:var(--mute);padding:10px 4px;font-size:15px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.sheet.on{display:flex}
+.sheet .card{width:100%;max-width:620px;margin:0;border-radius:24px 24px 0 0;max-height:92vh;overflow:auto;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.head h2{margin:0}
+.acts{display:flex;gap:10px;margin-top:14px}
+.acts .btn{flex:1}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.ref{text-align:center;font-size:15px;margin-top:4px;font-weight:600}
+.pill{display:inline-block;border-radius:10px;padding:1px 8px;font-size:13px;font-weight:600;background:var(--soft);white-space:nowrap}
+.hero .pill{background:rgba(255,255,255,.22);color:inherit}.hero .pill.down{background:#fff;color:#1d3557}
+.pill.up,.hero .pill.up{background:var(--red);color:#fff}.pill.down{background:var(--blue);color:light-dark(#fff,#0f1a2a)}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:12px}
+.seg button{appearance:none;border:0;background:none;color:var(--mute);min-height:42px;border-radius:10px;font:600 15px Barlow,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 0 14px;padding-bottom:2px}
+.chip{flex:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;min-height:40px;padding:0 14px;font:600 14px Barlow,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.veh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.veh:first-child{border-top:0}
+.dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--line)}.veh.on .dot{background:var(--red);border-color:var(--red)}
+.veh b{font-size:17px}.veh span{display:block;font-size:13px;color:var(--mute)}
+.plate{display:inline-block;font:600 13px ui-monospace,monospace;border:1.5px solid var(--ink);border-radius:5px;padding:0 5px;margin-right:6px;letter-spacing:.5px;color:var(--ink)}
+.ask{background:var(--soft);border-left:4px solid var(--red);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}
+.bike{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.bike b{font-size:18px}.bike span{display:block;font-size:13px;color:var(--mute)}
+@media(prefers-reduced-motion:no-preference){#needle{transition:transform .9s cubic-bezier(.3,1.4,.5,1)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Yakıt Defteri</h1>
+  <p class="sub" id="subline">Yakıt tüketimi</p>
+  <div class="chips" id="vChips" hidden></div>
+
+  <section class="card hero" aria-label="Son tüketim">
+    <div class="lbl" id="heroLbl">Son dolum aralığı</div>
+    <svg class="gauge" viewBox="0 0 300 170" aria-hidden="true">
+      <path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="18" stroke-linecap="round"/>
+      <path id="arcFill" d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 400" pathLength="377"/>
+      <g id="ticks"></g>
+      <path id="bandArc" d="M16 150 A134 134 0 0 1 284 150" fill="none" stroke="#ffd166" stroke-width="5" stroke-linecap="butt" pathLength="1000" stroke-dasharray="0 2000" style="display:none"/>
+      <g id="refMark" style="transform-origin:150px 150px;display:none"><path d="M150 13 L144 2 L156 2 Z" fill="currentColor"/></g>
+      <g id="needle" style="transform-origin:150px 150px;transform:rotate(-90deg)">
+        <line x1="150" y1="150" x2="150" y2="44" stroke="#ff5b45" stroke-width="5" stroke-linecap="round"/>
+      </g>
+      <circle cx="150" cy="150" r="10" fill="#ff5b45"/>
+    </svg>
+    <div class="big num" id="heroVal">–<small>L/100 km</small></div>
+    <div class="ref" id="heroRef"></div>
+    <div class="delta" id="heroDelta">İlk iki dolumdan sonra hesap başlar</div>
+    <div class="trio">
+      <div><b id="hKmL">–</b><span>km / litre</span></div>
+      <div><b id="hTlKm">–</b><span>TL / km</span></div>
+      <div><b id="hKm">–</b><span>gidilen km</span></div>
+    </div>
+  </section>
+
+  <button class="btn" id="addBtn" type="button">+ Yeni dolum ekle</button>
+  <div style="height:14px"></div>
+
+  <section class="card" id="garCard">
+    <div class="head"><h2>Araçlarım</h2><button class="btn ghost sm" type="button" id="vAdd">+ Araç</button></div>
+    <div id="vList"><p class="empty">Henüz araç yok. Fiş okuttuğunda plakadan otomatik oluşturulur ya da buradan ekleyebilirsin.</p></div>
+    <div id="vForm" hidden style="margin-top:6px;border-top:1px solid var(--line);padding-top:14px">
+      <div class="seg" id="vType" role="group" aria-label="Araç türü"><button type="button" data-t="moto" aria-pressed="true">Motosiklet</button><button type="button" data-t="oto" aria-pressed="false">Otomobil</button></div>
+      <div class="grid">
+        <label>Araç adı<input id="vName" placeholder="ör. Joymax ya da Clio"></label>
+        <label>Plaka<input id="vPlate" placeholder="34ABC123" autocapitalize="characters"></label>
+        <label>Marka<select id="bBrand"></select></label>
+        <label>Model<select id="bModel"></select></label>
+        <label class="full">Üretici değeri (L/100 km)<input id="bRef" inputmode="decimal" placeholder="ör. 2,1"></label>
+      </div>
+      <p class="note" id="bSrc">Modelin listede yoksa "Listede yok"u seç; kullanım kılavuzundaki değeri yaz.</p>
+      <div class="acts"><button class="btn ghost" type="button" id="vDel" hidden>Sil</button><button class="btn ghost" type="button" id="bCancel">Vazgeç</button><button class="btn" type="button" id="bSave">Kaydet</button></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Genel ortalama</h2>
+    <div class="stats">
+      <div><b id="aL100">–</b><span>L / 100 km</span></div>
+      <div><b id="aKmL">–</b><span>km / litre</span></div>
+      <div><b id="aTlKm">–</b><span>TL / km</span></div>
+      <div><b id="aKm">–</b><span>toplam km</span></div>
+      <div><b id="aTl">–</b><span>toplam harcama</span></div>
+      <div><b id="aLt">–</b><span>toplam litre</span></div>
+    </div>
+    <p class="note" id="aRef"></p>
+  </section>
+
+  <section class="card">
+    <h2>İstasyona göre</h2>
+    <div id="stations"><p class="empty">Hesaplanan aralık olunca istasyonlar burada sıralanır.</p></div>
+    <p class="note">Sarı yay göstergede normal aralığı, üçgen üretici değerini gösterir. Bir aralıkta yanan yakıt, o aralığın başındaki dolumdan alınmıştır; tüketim o istasyona yazılır.</p>
+  </section>
+
+  <section class="card">
+    <h2>Dolum geçmişi</h2>
+    <div id="hist"><p class="empty">Henüz kayıt yok. İlk dolumda depoyu fulle, fişi ve kilometreyi gir. Bu başlangıç noktası olur; ikinci dolumdan itibaren tüketim hesaplanır.</p></div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Yedek al / geri yükle</summary>
+      <p class="note">Kayıtlar yalnızca bu telefonda saklanır. Telefonu değiştirmeden ya da uygulamayı silmeden önce yedek dosyası indir. Claude'daki eski sürümden geçiyorsan oradaki yedek metnini kopyalayıp buraya yapıştır ve "Yapıştırılanı yükle"ye bas.</p>
+      <textarea id="backup" aria-label="Yedek verisi"></textarea>
+      <div class="acts">
+        <button class="btn ghost sm" id="copyBtn" type="button">Kopyala</button>
+        <button class="btn ghost sm" id="importBtn" type="button">Yapıştırılanı yükle</button>
+      </div>
+      <div class="acts">
+        <button class="btn ghost sm" id="dlBtn" type="button">Yedek dosyası indir</button>
+        <label class="btn ghost sm" style="display:flex;align-items:center;justify-content:center">Dosyadan yükle<input type="file" id="upFile" accept=".json,application/json,text/plain" hidden></label>
+      </div>
+      <p class="status" id="bkStatus"></p>
+    </details>
+  </section>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="fTitle">
+  <form class="card" id="form" autocomplete="off">
+    <div class="head"><h2 id="fTitle">Yeni dolum</h2><button class="btn ghost sm" type="button" id="closeBtn">Kapat</button></div>
+    <div class="scan" id="scanBox">
+      <img id="thumb" alt="Fiş">
+      <p id="scanTxt">Fişin fotoğrafını seç; litre, fiyat, tutar, istasyon ve tarih otomatik dolsun.</p>
+      <label class="btn sm" style="color:#fff;display:flex;align-items:center;width:auto">Fiş<input type="file" id="file" accept="image/*" hidden></label>
+    </div>
+    <div class="ask" id="plateAsk" hidden></div>
+    <div class="grid">
+      <label class="full" id="fVWrap" hidden>Bu dolum hangi araca?<select id="fV"></select></label>
+      <label class="full">Kilometre (gösterge)<input id="fKm" inputmode="numeric" required placeholder="ör. 12450"></label>
+      <label>Litre<input id="fL" inputmode="decimal" placeholder="0,00"></label>
+      <label>Birim fiyat (TL/L)<input id="fP" inputmode="decimal" placeholder="0,00"></label>
+      <label>Tutar (TL)<input id="fT" inputmode="decimal" placeholder="0,00"></label>
+      <label>Tarih<input id="fD" type="date"></label>
+      <label class="full">İstasyon<input id="fS" list="stList" placeholder="ör. Shell Sunnyside"></label>
+      <label class="full">Yakıt türü<input id="fY" list="fuelList" placeholder="Kurşunsuz 95"></label>
+      <label class="check full"><input type="checkbox" id="fFull" checked> Depo full dolduruldu</label>
+    </div>
+    <datalist id="stList"></datalist>
+    <datalist id="fuelList"><option value="Kurşunsuz 95"><option value="Kurşunsuz 97"><option value="Kurşunsuz 100"><option value="Motorin"><option value="LPG"></datalist>
+    <p class="status" id="fStatus"></p>
+    <div class="acts">
+      <button class="btn ghost" type="button" id="delBtn" hidden>Sil</button>
+      <button class="btn" type="submit" id="saveBtn">Kaydet</button>
+    </div>
+  </form>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='yakit-defteri-v1';
+let fills=[],db=null,col=null,sample=null,editId=null,delArm=false,imgBlob=null,warnKey=null;
+const nf=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
+const tl=v=>Number.isFinite(v)?v.toLocaleString('tr-TR',{minimumFractionDigits:0,maximumFractionDigits:0})+' ₺':'–';
+const num=s=>{if(s==null)return NaN;s=String(s).trim().replace(/\s/g,'');if(!s)return NaN;
+  if(s.includes(',')&&s.includes('.'))s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
+  else s=s.replace(',','.');return parseFloat(s)};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>new Date().toISOString().slice(0,10);
+const fmtD=d=>{if(!d)return'';const p=d.split('-');return p.length===3?`${p[2]}.${p[1]}.${p[0]}`:d};
+const key=s=>(s||'Bilinmiyor').trim().toLocaleLowerCase('tr-TR');
+
+/* ---------- hesap ---------- */
+function compute(){
+  const a=fills.filter(f=>!garage.list.length||vOf(f)===garage.active).sort((x,y)=>x.km-y.km);
+  const seg={};const segs=[];let base=null,accL=0,accT=0;
+  for(const f of a){
+    if(base===null){if(f.full)base=f;continue}
+    accL+=f.l||0;accT+=f.t||0;
+    if(f.full){const d=f.km-base.km;
+      if(d>0&&accL>0){const s={id:f.id,from:base,to:f,d,l:accL,t:accT,st:base.s||'Bilinmiyor'};
+        s.l100=accL/d*100;s.kml=d/accL;s.tlkm=accT/d;seg[f.id]=s;segs.push(s)}
+      base=f;accL=0;accT=0}
+  }
+  return{a,seg,segs};
+}
+
+function render(){
+  [LO,HI]=gapOf(bike&&bike.s);
+  const gm=bike&&bike.t==='oto'?12:8;if(gm!==GMAX||!$('ticks').innerHTML){GMAX=gm;drawTicks()}
+  const {a,seg,segs}=compute();
+  const sd=[...a].reverse();
+  $('subline').textContent=(bike?vName(bike)+(bike.plates?.[0]?' · '+fmtP(bike.plates[0]):'')+' · ':'')+(a.length?`${a.length} dolum · son km ${a[a.length-1].km.toLocaleString('tr-TR')}`:'henüz dolum yok');
+  // hero
+  const last=segs[segs.length-1];
+  const D=segs.reduce((s,x)=>s+x.d,0),L=segs.reduce((s,x)=>s+x.l,0),T=segs.reduce((s,x)=>s+x.t,0);
+  const avg=D?L/D*100:NaN;
+  if(last){
+    $('heroVal').innerHTML=esc(nf(last.l100,2))+'<small>L/100 km</small>';
+    $('heroLbl').textContent=`${bike?vName(bike)+' · ':''}son aralık ${fmtD(last.from.d)} → ${fmtD(last.to.d)}`;
+    $('hKmL').textContent=nf(last.kml,1);$('hTlKm').textContent=nf(last.tlkm,2)+' ₺';$('hKm').textContent=last.d.toLocaleString('tr-TR');
+    const df=last.l100-avg;
+    $('heroDelta').textContent=segs.length>1?(Math.abs(df)<0.05?'Ortalamanla aynı':`Ortalamadan ${nf(Math.abs(df),2)} L ${df<0?'daha az':'daha fazla'}`):'İlk hesaplanan aralık';
+    setGauge(last.l100);
+    $('heroRef').innerHTML=bike&&bike.ref>0?`${pill(last.l100,bike.ref)}<div style="font-weight:500;font-size:13px;opacity:.85;margin-top:4px">Üretici ${esc(nf(bike.ref,2))} L · normal aralık ${esc(band(bike.ref))}</div>`:'';
+  }else{
+    $('heroRef').innerHTML='';
+    $('heroVal').innerHTML='–<small>L/100 km</small>';$('heroLbl').textContent=bike?vName(bike)+' · henüz aralık yok':'Son dolum aralığı';
+    ['hKmL','hTlKm','hKm'].forEach(i=>$(i).textContent='–');
+    $('heroDelta').textContent=a.length?'Bir sonraki full dolumda ilk sonuç çıkacak':'İlk iki dolumdan sonra hesap başlar';setGauge(NaN);
+  }
+  // genel
+  $('aL100').textContent=nf(avg,2);$('aKmL').textContent=D?nf(D/L,1):'–';$('aTlKm').textContent=D?nf(T/D,2)+' ₺':'–';
+  $('aKm').textContent=D?D.toLocaleString('tr-TR'):'–';
+  $('aTl').textContent=a.length?tl(a.reduce((s,f)=>s+(f.t||0),0)):'–';
+  $('aRef').innerHTML=bike&&bike.ref>0&&D?(()=>{const d=diffPct(avg,bike.ref),[t]=verdict(avg,bike.ref);
+    const msg=t==='yüksek'?(bike.t==='oto'?'Normal aralığın üstünde; lastik basıncı, hava filtresi, klima kullanımı ve sürüş tarzına bakmaya değer.':'Normal aralığın üstünde; lastik basıncı, zincir gerginliği, hava filtresi ve sürüş tarzına bakmaya değer.'):t==='normal'?'Gerçek kullanım için beklenen aralıkta.':'Beklenen aralığın altında, gayet verimli gidiyorsun.';
+    return`Üretici ${esc(nf(bike.ref,2))} L/100 km. ${bike.s==='N'?'Eski NEDC ölçümlü araçlarda':'Gerçek kullanımda'} %${LO}–${HI} fazlası normal sayılır, yani ${esc(band(bike.ref))}. Ortalaman ${pill(avg,bike.ref)} ${msg}`})():(bike?'':'Motorunu seçersen ortalaman üretici değeriyle karşılaştırılır.');
+  $('aLt').textContent=a.length?nf(a.reduce((s,f)=>s+(f.l||0),0),1)+' L':'–';
+  // istasyonlar
+  const g={};for(const s of segs){const k=key(s.st);(g[k]??={n:s.st,d:0,l:0,t:0,c:0});g[k].d+=s.d;g[k].l+=s.l;g[k].t+=s.t;g[k].c++}
+  const gs=Object.values(g).map(x=>({...x,l100:x.l/x.d*100})).sort((x,y)=>x.l100-y.l100);
+  if(gs.length){const mx=Math.max(...gs.map(x=>x.l100));
+    $('stations').innerHTML=gs.map((x,i)=>`<div class="st${i===0&&gs.length>1?' best':''}"><div class="n">${esc(x.n)}${i===0&&gs.length>1?'<span class="tag">En verimli</span>':''}</div>
+      <div class="v">${nf(x.l100,2)} L ${bike&&bike.ref>0?pill(x.l100,bike.ref):''}</div><div class="bar"><i style="width:${(x.l100/mx*100).toFixed(1)}%"></i></div>
+      <div class="m">${nf(x.d/x.l,1)} km/L · ${nf(x.t/x.d,2)} ₺/km · ${x.c} aralık, ${x.d.toLocaleString('tr-TR')} km${x.c<2?' · az veri':''}</div></div>`).join('');
+  }else $('stations').innerHTML='<p class="empty">Hesaplanan aralık olunca istasyonlar burada sıralanır.</p>';
+  // geçmiş
+  if(sd.length){
+    $('hist').innerHTML=sd.map(f=>{const s=seg[f.id];
+      return`<div class="row" tabindex="0" data-id="${esc(f.id)}"><div class="t">${esc(f.s||'İstasyon yok')}</div>
+      <div class="r">${s?nf(s.l100,2)+' L/100':(f.full?'başlangıç':'kısmi')}</div>
+      <div class="m">${fmtD(f.d)} · ${f.km.toLocaleString('tr-TR')} km${f.y?' · '+esc(f.y):''}</div>
+      <div class="m2">${nf(f.l,2)} L · ${tl(f.t)}${s?' · '+s.d+' km':''}</div></div>`}).join('');
+  }else $('hist').innerHTML='<p class="empty">Henüz kayıt yok. İlk dolumda depoyu fulle, fişi ve kilometreyi gir. Bu başlangıç noktası olur; ikinci dolumdan itibaren tüketim hesaplanır.</p>';
+  // istasyon listesi
+  const names=[...new Map(a.filter(f=>f.s).map(f=>[key(f.s),f.s])).values()];
+  $('stList').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('');
+  $('backup').value=JSON.stringify({fills,garage});
+  renderBike();
+  const rm=$('refMark'),ba=$('bandArc');if(bike&&bike.ref>0){rm.style.display='';rm.style.transform=`rotate(${-90+Math.min(bike.ref/GMAX,1)*180}deg)`;
+    const a=Math.min(bike.ref*(1+LO/100)/GMAX,1)*1000,b=Math.min(bike.ref*(1+HI/100)/GMAX,1)*1000;ba.style.display='';ba.setAttribute('stroke-dasharray',`0 ${a.toFixed(1)} ${(b-a).toFixed(1)} 2000`)}else{rm.style.display='none';ba.style.display='none'}
+}
+
+let GMAX=8;function drawTicks(){$('ticks').innerHTML=Array.from({length:GMAX/(GMAX>8?2:1)+1},(_,k)=>{const i=k*(GMAX>8?2:1),an=Math.PI*(1-i/GMAX),c=Math.cos(an),s=Math.sin(an);
+  return`<line x1="${150+c*100}" y1="${150-s*100}" x2="${150+c*90}" y2="${150-s*90}" stroke="currentColor" stroke-opacity=".5" stroke-width="2"/>
+  <text x="${150+c*76}" y="${155-s*76}" fill="currentColor" fill-opacity=".7" font-size="13" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif">${i}</text>`}).join('')}
+function setGauge(v){
+  const p=Number.isFinite(v)?Math.min(Math.max(v/GMAX,0),1):0;
+  $('needle').style.transform=`rotate(${-90+p*180}deg)`;
+  $('arcFill').setAttribute('stroke-dasharray',`${(p*377).toFixed(1)} 400`);
+}
+
+
+
+/* ---------- model verisi: Marka|Model|L/100km|kaynak (W: üretici WMTC, T: Türkiye satıcı verisi) ---------- */
+const BIKES=`Honda|Dio 110|1.8|T
+Honda|PCX 125|2.1|W
+Honda|SH 125i|2.24|W
+Honda|SH Mode 125|2.1|W
+Honda|Forza 125|2.3|W
+Honda|CB 125 F|1.5|W
+Honda|CB 125 R|2.2|W
+Honda|MSX 125 Grom|1.5|W
+Honda|Monkey 125|1.5|W
+Honda|Dax 125|1.57|W
+Honda|GB 350 S|2.5|W
+Honda|NX500|3.4|W
+Honda|CB750 Hornet|4.3|W
+Honda|XL750 Transalp|4.4|W
+Honda|CBR600RR|5.3|W
+Honda|CB1000 SP|5.3|W
+Honda|NT1100|4.9|W
+Yamaha|D'elight 125|1.9|W
+Yamaha|YS 125|2.0|W
+Yamaha|NMAX 125|2.2|W
+Yamaha|XMAX 125|2.3|W
+Yamaha|Tricity 125|2.3|W
+Yamaha|XMAX 300|3.0|W
+Yamaha|MT-125|2.0|W
+Yamaha|YZF-R125|2.1|W
+Yamaha|XSR 125|2.1|W
+Yamaha|WR 125 R|2.3|W
+Yamaha|FZ25|2.3|W
+Yamaha|YZF-R3|4.2|W
+Yamaha|MT-07|4.1|W
+Yamaha|XSR700|4.1|W
+Yamaha|Tracer 7|4.1|W
+Yamaha|YZF-R7|4.4|W
+Yamaha|Ténéré 700|4.3|W
+Yamaha|MT-09|5.3|W
+Yamaha|XSR900|5.3|W
+Yamaha|Tracer 9|5.3|W
+Yamaha|YZF-R9|5.5|W
+Kawasaki|Ninja 125|2.6|W
+Kawasaki|Z 125|2.6|W
+Kawasaki|W 230|2.6|W
+Kawasaki|Ninja 7 Hybrid|3.1|W
+Kawasaki|Z7 Hybrid|3.1|W
+Kawasaki|Ninja 500|3.8|W
+Kawasaki|Z500|3.8|W
+Kawasaki|Eliminator 500|3.9|W
+Kawasaki|Ninja ZX-4RR|4.3|W
+Kawasaki|Vulcan S|4.4|W
+Kawasaki|Ninja ZX-6R|5.3|W
+Suzuki|Burgman Street 125|2.0|W
+Suzuki|GSX-R125|2.4|W
+Suzuki|GSX-S125|2.4|W
+Suzuki|Burgman 400|3.9|W
+Suzuki|GSX-8S|4.5|W
+Suzuki|GSX-8R|4.5|W
+Suzuki|V-Strom 800DE|4.6|W
+Suzuki|V-Strom 1050DE|5.1|W
+Suzuki|GSX-S1000GX|5.2|W
+Suzuki|Hayabusa|6.5|W
+KTM|RC 125|2.24|W
+KTM|125 Duke|2.42|W
+KTM|125 SMC R|2.4|W
+KTM|390 Duke|3.4|W
+KTM|390 Adventure|3.5|W
+KTM|790 Duke|4.5|W
+KTM|890 Duke R|4.8|W
+KTM|1290 Super Adventure S|6.0|W
+KTM|1290 Super Duke R|6.2|W
+BMW|G 310 R|3.4|W
+BMW|G 310 GS|3.5|W
+BMW|F 800 GS|4.5|W
+BMW|F 900 GS|4.7|W
+BMW|F 900 R|4.7|W
+BMW|F 900 XR|4.8|W
+BMW|R 1250 RT|4.75|W
+BMW|R 1300 RT|4.9|W
+BMW|R 1300 GS|5.2|W
+BMW|R 1300 GS Adventure|5.3|W
+BMW|S 1000 XR|5.3|W
+BMW|S 1000 RR|5.7|W
+Ducati|Hypermotard 698 Mono|4.3|W
+Ducati|Monster|4.7|W
+Ducati|Multistrada V2|4.8|W
+Ducati|DesertX|5.0|W
+Ducati|Panigale V2|5.2|W
+Ducati|Multistrada V4 S|5.7|W
+Ducati|Diavel V4|5.9|W
+Ducati|Panigale V4 S|6.4|W
+Ducati|Streetfighter V4|6.5|W
+Triumph|Speed Twin 900|3.9|W
+Triumph|Daytona 660|4.3|W
+Triumph|Bonneville T120|4.5|W
+Triumph|Speed Twin 1200|4.7|W
+Triumph|Tiger 900 GT Pro|5.0|W
+Triumph|Tiger 1200 Rally Explorer|5.6|W
+Royal Enfield|Bullet 350|2.7|W
+Royal Enfield|Classic 350|2.8|W
+Royal Enfield|Hunter 350|2.8|W
+Royal Enfield|Meteor 350|2.8|W
+Royal Enfield|Himalayan 450|3.3|W
+Royal Enfield|Interceptor 650|3.4|W
+Royal Enfield|Continental GT 650|3.4|W
+Royal Enfield|Super Meteor 650|3.5|W
+Aprilia|SXR 125|2.16|W
+Aprilia|SX 125|2.6|W
+Aprilia|RX 125|2.6|W
+Aprilia|RS 125|2.6|W
+Aprilia|Tuono 125|2.6|W
+Aprilia|RS 457|3.4|W
+Aprilia|Tuono 457|3.4|W
+Aprilia|RS 660|4.4|W
+Aprilia|Tuono 660|4.4|W
+Aprilia|Tuareg 660|4.5|W
+Aprilia|RSV4|6.4|W
+Aprilia|Tuono V4|6.4|W
+Benelli|Leoncino 125|2.2|W
+Benelli|BKX 125|2.4|W
+Benelli|Imperiale 400|3.1|W
+Benelli|Leoncino 500|3.7|W
+Benelli|TRK 502|3.7|W
+Benelli|752S|4.9|W
+Kymco|Sky Town 125|2.1|W
+Kymco|Agility S 125i|2.4|T
+Kymco|Agility Delivery 125i|2.4|T
+Kymco|Like 125|2.5|T
+Kymco|Agility 125i 16|2.6|T
+Kymco|Dink R 150|2.7|T
+Kymco|People S 200|2.7|T
+Kymco|KRV 200 TCS|3.2|T
+Kymco|X-Town CT 250|3.4|T
+Kymco|Downtown 250i|3.4|T
+Kymco|DT X360|3.5|T
+Kymco|Xciting VS 400|3.6|T
+Kymco|Downtown GT 350|4.0|T
+Kymco|AK 550 Premium|4.0|T
+Kymco|CV3|4.2|T
+Piaggio / Vespa|Vespa Primavera 150|2.5|W
+Piaggio / Vespa|Piaggio Liberty 150|2.6|W
+Piaggio / Vespa|Vespa GTS 300|3.4|W
+Piaggio / Vespa|Piaggio Beverly 400|3.5|W
+Husqvarna|Svartpilen 125|2.2|W
+Husqvarna|Svartpilen 401|3.3|W
+Husqvarna|Vitpilen 401|3.3|W
+Husqvarna|Norden 901|4.9|W
+Harley-Davidson|X 350|3.4|W
+Harley-Davidson|X 500|3.6|W
+Harley-Davidson|Pan America 1250 Special|5.6|W
+Harley-Davidson|Breakout 117|6.0|W
+Harley-Davidson|Street Glide|6.0|W
+Harley-Davidson|Road Glide|6.0|W
+CFMoto|125 NK|2.6|W
+Zontes|125 C2|2.1|W
+Zontes|125 GK|2.5|W
+Zontes|125 Hyper Trail|2.6|W
+Zontes|350 T|3.7|W
+QJ Motor|SRK 125 RS|2.2|W
+QJ Motor|SRV 125|2.4|W
+Kove|NK 125 R|2.2|W
+SYM|Jet X 125|2.5|W
+SYM|Jet 14 EVO 125|2.5|W
+SYM|ADX 125|2.6|W
+SYM|Jet 14 125|2.7|W
+SYM|Symphony ST 125|2.7|W
+SYM|Symphony 125|2.8|W
+SYM|Joymax Z+ 125|2.9|W
+SYM|Joymax Z+ 250|3.2|Y
+SYM|Cruisym 300|3.2|W
+SYM|Joymax Z+ 300i|3.2|W
+SYM|Joymax Z 300|3.6|W
+SYM|Maxsym TL 508|4.6|W
+Voge|R125|2.8|T
+RKS|125R|2.2|T
+RKS|RZ125|3.0|T
+Bajaj|Platina 110|1.5|T
+TVS|Radeon|1.7|T
+TVS|Jupiter 125|2.0|T
+Mondial|Revival 50|1.4|T
+Kuba|AZ50|2.0|T
+Kuba|Cristal 50|2.0|T
+Kuba|EGE 50|2.0|T
+Kuba|Valentino 50|2.3|T
+Kuba|X-Boss 50|2.3|T
+Kuba|TK03|2.3|T
+Kuba|Bannry 125|2.3|T
+Kuba|Arome 125 Pro|2.4|T
+Kuba|Brilliant 50 Pro|2.4|T
+Kuba|Chia 125|2.4|T
+Kuba|Bayberry 50|2.5|T
+Kuba|Blueberry Pro 50|2.5|T
+Kuba|Borelli 50|2.5|T
+Kuba|Grace 50|2.5|T
+Kuba|Terra 125|2.5|T
+Kuba|Blueberry 50|2.6|T
+Kuba|Brilliant 50|2.6|T
+Kuba|Space 50 Pro|2.6|T
+Kuba|VN50 Pro|2.6|T
+Kuba|Trendy XC 50|2.8|T
+Kuba|Zenzero 125|2.8|T
+Kuba|Brilliant 125|3.0|T
+Kuba|Brilliant 125 Pro-X|3.0|T
+Kuba|Novax 200|3.0|T
+Kuba|Superlight 125|3.0|T
+Kuba|Rosewood 50|3.1|T
+Kuba|Gelli 125|3.2|T
+Kuba|Pesaro 50-X|3.2|T
+Kuba|Pesaro 125-X|3.4|T
+Kuba|Newcity 125|3.5|T
+Kuba|Newlight 125 Pro|3.5|T`.split('\n').map(l=>{const [b,m,v,s]=l.split('|');return{b,m,v:+v,s,t:'moto'}}).concat(`Renault|Clio 1.2 TCe 115 EDC|5.1|W
+Renault|Clio E-Tech Hybrid 145|4.2|W
+Renault|Megane Sedan 1.3 TCe 140|6.3|W
+Renault|Duster E-Tech Hybrid|5.0|W
+Renault|Captur mild hybrid 140|6.0|W
+Renault|Austral mild hybrid 160|6.2|W
+Renault|Austral E-Tech Hybrid 200|4.7|W
+Toyota|Yaris Hybrid 116|3.8|W
+Toyota|Yaris Cross Hybrid|4.6|W
+Toyota|Corolla HB Hybrid 140|4.5|W
+Toyota|Corolla Sedan Hybrid 140|4.6|W
+Toyota|C-HR Hybrid 140|4.8|W
+Toyota|Corolla Cross Hybrid|5.1|W
+Hyundai|i20 1.0 T-GDi|6.3|W
+Hyundai|Bayon 1.0 T-GDi DCT|6.2|W
+Hyundai|Bayon 1.0 T-GDi manuel|6.3|W
+Hyundai|i30 1.5 T-GDi 48V|6.4|W
+Hyundai|Kona 1.6 T-GDi|6.4|W
+Hyundai|Tucson Hybrid|6.0|W
+Hyundai|Tucson 1.6 CRDi (dizel)|5.9|W
+Hyundai|Tucson 1.6 T-GDi|7.6|W
+Hyundai|Santa Fe Hybrid|7.3|W
+Volkswagen|Taigo 1.0 TSI DSG|5.5|W
+Volkswagen|Taigo 1.5 TSI DSG|5.7|W
+Volkswagen|T-Cross 1.0 TSI|5.8|W
+Volkswagen|T-Roc 1.5 eTSI|5.8|W
+Volkswagen|Tiguan 1.5 eTSI|6.3|W
+Fiat|Egea 1.0 Firefly DCT|5.5|W
+Fiat|Egea Cross 1.0 Firefly|5.7|W
+Fiat|Egea Sedan 1.4 Fire (2021 sonrası)|6.4|W
+Fiat|Egea 1.4 Fire (2015–2020)|6.0|N
+Fiat|Egea 1.6 E-Torq otomatik (2015–2020)|6.3|N
+Fiat|Egea 1.3 Multijet (dizel, 2015–2020)|4.0|N
+Fiat|Egea 1.6 Multijet (dizel, 2015–2020)|4.2|N
+Fiat|Albea 1.2 8V (60 HP)|7.1|N
+Fiat|Albea 1.2 16V (80 HP)|7.0|N
+Fiat|Albea 1.4 Fire (77 HP)|6.2|N
+Fiat|Albea 1.6 16V (103 HP)|8.3|N
+Fiat|Albea 1.3 Multijet (dizel)|4.7|N
+Fiat|Linea 1.4|6.3|N
+Fiat|Linea 1.3 Multijet (dizel)|4.9|N
+Fiat|Linea 1.6 Multijet (dizel)|5.0|N
+Fiat|Grande Punto 1.4|6.0|N
+Fiat|Grande Punto 1.3 Multijet (dizel)|4.6|N
+Fiat|Punto Evo 1.4 8V|5.9|N
+Fiat|Punto Evo 1.3 Multijet (dizel)|4.5|N
+Fiat|Punto 1.4 (2012 sonrası)|5.7|N
+Fiat|Palio 1.2 16V|6.8|N
+Fiat|Palio 1.6 16V|8.2|N
+Fiat|Doblo 1.4 8V (2005–2009)|7.4|N
+Fiat|Doblo 1.9 JTD (dizel, 2005–2009)|5.9|N
+Fiat|Doblo 1.4 (2010–2018)|7.2|N
+Fiat|Doblo 1.6 Multijet (dizel, 2010–2015)|5.2|N
+Fiat|Doblo 2.0 Multijet (dizel)|5.7|N
+Fiat|Fiorino 1.4|6.9|N
+Fiat|Fiorino 1.3 Multijet (dizel)|4.4|N
+Fiat|600 Hybrid|4.9|W
+Peugeot|2008 Hybrid 145|5.0|W
+Peugeot|2008 1.2 PureTech 100|5.6|W
+Peugeot|408 Hybrid 145|5.2|W
+Peugeot|3008 Hybrid 145|5.4|W
+Citroen|C3 Aircross Hybrid 145|5.3|W
+Citroen|C5 Aircross Hybrid 145|5.5|W
+Opel|Corsa Hybrid 110|4.5|W
+Opel|Corsa 1.2 100|5.8|W
+Opel|Frontera Hybrid|5.5|W
+Nissan|Qashqai e-Power|5.3|W
+Nissan|Qashqai mild hybrid|6.3|W
+Kia|Niro Hybrid|4.6|W
+Kia|Sportage 1.6 T-GDi|7.1|W
+KGM|Torres 1.5 T-GDi|7.9|W
+Chery|Tiggo 7 1.6 TGDI|7.0|W
+Chery|Tiggo 8 1.6 TGDI|7.8|W
+Jaecoo|7 1.6 TGDI 4x2|7.0|W
+Skoda|Fabia 1.0 TSI DSG|4.6|W
+Skoda|Octavia 1.5 TSI DSG|5.1|W
+Skoda|Superb 1.5 TSI mHEV|5.5|W
+Skoda|Kamiq 1.0/1.5 TSI|5.7|W
+Dacia|Sandero Stepway TCe 110|5.7|W
+Dacia|Sandero Stepway ECO-G (benzin)|5.8|W
+Honda|Jazz e:HEV|4.5|W
+Honda|HR-V e:HEV|5.4|W
+Suzuki|Swift 1.2 MHEV|4.7|W
+MG|ZS Hybrid+|5.1|W
+Mini|Countryman C|6.2|W
+BMW|X1 sDrive18i/20i|6.2|W`.split('\n').map(l=>{const [b,m,v,s]=l.split('|');return{b,m,v:+v,s,t:'oto'}}));
+const brandsOf=t=>[...new Set(BIKES.filter(x=>x.t===t).map(x=>x.b))].sort((a,b)=>a.localeCompare(b,'tr'));
+let vType='moto';const BRANDS=[...new Set(BIKES.map(x=>x.b))];
+let bike=null; // aktif araç
+let garage={list:[],active:null,u:0,dead:{}};
+const normP=s=>String(s||'').toLocaleUpperCase('tr-TR').replace(/[^0-9A-ZÇĞİÖŞÜ]/g,'');
+const fmtP=s=>{const m=normP(s).match(/^(\d{2})([A-ZÇĞİÖŞÜ]{1,3})(\d{2,4})$/);return m?`${m[1]} ${m[2]} ${m[3]}`:normP(s)};
+const vid=()=>'v'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const vName=v=>v?(v.name||(v.m?`${v.b} ${v.m}`:(v.t==='oto'?'Arabam':'Motorum'))):'';
+function syncActive(){if(!garage.list.find(v=>v.id===garage.active))garage.active=garage.list[0]?.id||null;bike=garage.list.find(v=>v.id===garage.active)||null}
+// Her araç ayrı belge olarak saklanır; iki açık sayfa birbirinin aracını silemez.
+function putVeh(v){if(!col||!v)return;Promise.resolve().then(()=>col.doc('_v_'+v.id).set({...v,kind:'veh'})).catch(()=>{})}
+function saveGarage(...changed){const now=Date.now();garage.u=now;garage.dead=garage.dead||{};
+  changed.forEach(v=>{if(v)v.u=now});syncActive();
+  try{localStorage.setItem(KEY+'-garage',JSON.stringify(garage))}catch(e){}
+  changed.forEach(putVeh)}
+function killVeh(id){const now=Date.now();garage.dead=garage.dead||{};garage.dead[id]=now;garage.list=garage.list.filter(y=>y.id!==id);saveGarage();
+  if(col)Promise.resolve().then(()=>col.doc('_v_'+id).set({id,kind:'veh',del:true,u:now})).catch(()=>{})}
+function vOf(f){return f.v||garage.list[0]?.id||null}
+function findByPlate(p){const n=normP(p);return n?garage.list.find(v=>(v.plates||[]).some(x=>normP(x)===n)):null}
+const SRC={N:'Eski NEDC ölçümü (2018 öncesi araçlar); bu ölçüm gerçeğe daha uzaktır',Y:'Resmi değer yayınlanmamış; aynı kasadaki 300 cc modelin değeri referans alındı, kılavuzunda farklıysa düzelt',W:'Üretici değeri (laboratuvar ölçümü: motosiklette WMTC, otomobilde WLTP)',T:'Türkiye satıcı/distribütör verisi',U:'Senin girdiğin değer'};
+function diffPct(v,r){return(v/r-1)*100}
+let LO=10,HI=20; // gerçek kullanımda beklenen fazlalık (%)
+const gapOf=s=>s==='N'?[25,40]:[10,20];
+function bandFor(r,s){const [a,b]=gapOf(s);return`${nf(r*(1+a/100),2)}–${nf(r*(1+b/100),2)} L`}
+function verdict(v,r){const d=diffPct(v,r);return d<=0?['çok iyi','down']:d<LO?['iyi','down']:d<=HI?['normal','']:['yüksek','up']}
+function pill(v,r){if(!(r>0)||!Number.isFinite(v))return'';const d=diffPct(v,r),[t,c]=verdict(v,r);
+  return`<span class="pill ${c}">${d<0?'−':'+'}%${nf(Math.abs(d),0)} · ${t}</span>`}
+function band(r){return`${nf(r*(1+LO/100),2)}–${nf(r*(1+HI/100),2)} L`}
+function renderBike(){
+  const L=garage.list;
+  $('vList').innerHTML=L.length?L.map(v=>{const n=fills.filter(f=>vOf(f)===v.id).length;
+    return`<div class="veh${v.id===garage.active?' on':''}"><span class="dot"></span><div role="button" tabindex="0" data-act="${esc(v.id)}" style="cursor:pointer"><b>${esc(vName(v))}</b>
+    <span>${(v.plates||[]).map(p=>`<i class="plate">${esc(fmtP(p))}</i>`).join('')}${v.ref>0?esc(nf(v.ref,2))+' L/100 km':'model seçilmedi'} · ${n} dolum</span></div>
+    <button class="btn ghost sm" type="button" data-edit="${esc(v.id)}">Düzenle</button></div>`}).join(''):'<p class="empty">Henüz araç yok. Fiş okuttuğunda plakadan otomatik oluşturulur ya da buradan ekleyebilirsin.</p>';
+  const ch=$('vChips');ch.hidden=L.length<2;
+  ch.innerHTML=L.map(v=>`<button class="chip" type="button" data-act="${esc(v.id)}" aria-pressed="${v.id===garage.active}">${esc(vName(v))}${v.plates?.[0]?' · '+esc(fmtP(v.plates[0])):''}</button>`).join('');
+}
+function fillModels(b,sel){
+  const ms=BIKES.filter(x=>x.b===b&&x.t===vType);
+  $('bModel').innerHTML=ms.map(x=>`<option value="${esc(x.m)}">${esc(x.m)} · ${nf(x.v,Math.round(x.v*100)%10?2:1)} L</option>`).join('')+'<option value="">Listede yok</option>';
+  $('bModel').value=sel??(ms[0]?.m||'');
+}
+function syncRef(){
+  const b=$('bBrand').value,m=$('bModel').value,x=BIKES.find(y=>y.b===b&&y.m===m&&y.t===vType);
+  if(x){$('bRef').value=String(x.v).replace('.',',');$('bSrc').textContent=SRC[x.s]+'.'+(x.s==='T'?' Satıcı rakamları bazen yuvarlak verilir.':'')+(x.t==='oto'?' Motor ve donanım versiyonuna göre biraz değişir; ruhsat ya da broşürdeki değer farklıysa düzelt.':'')+` Normal aralık: ${bandFor(x.v,x.s)}.`}
+  else{$('bRef').value='';$('bSrc').textContent='Kullanım kılavuzundaki ya da markanın sitesindeki L/100 km değerini yaz.'}
+}
+function setType(t){vType=t;document.querySelectorAll('#vType button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
+  $('bBrand').innerHTML='<option value="">Marka seç / Diğer</option>'+brandsOf(t).map(b=>`<option>${esc(b)}</option>`).join('')}
+$('vType').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;setType(b.dataset.t);$('bBrand').value='';fillModels('');syncRef()});
+setType('moto');
+$('bBrand').addEventListener('change',()=>{fillModels($('bBrand').value);syncRef()});
+$('bModel').addEventListener('change',syncRef);
+let vEdit=null,vDelArm=false;
+function openV(v){vEdit=v?v.id:null;vDelArm=false;$('vForm').hidden=false;$('vDel').hidden=!v;$('vDel').textContent='Sil';
+  $('vName').value=v?v.name||'':'';$('vPlate').value=v&&v.plates?.[0]?fmtP(v.plates[0]):'';
+  setType(v?.t||(v&&BIKES.some(x=>x.t==='oto'&&x.b===v.b&&x.m===v.m)?'oto':'moto'));const BR=brandsOf(vType);
+  $('bBrand').value=v&&v.b&&BR.includes(v.b)?v.b:'';fillModels($('bBrand').value,v&&v.m?v.m:undefined);
+  if(v&&v.ref)$('bRef').value=String(v.ref).replace('.',',');else syncRef();$('vName').focus({preventScroll:true})}
+$('vAdd').addEventListener('click',()=>openV(null));
+$('bCancel').addEventListener('click',()=>{$('vForm').hidden=true});
+function act(id){garage.active=id;saveGarage();render()}
+$('vList').addEventListener('click',e=>{const a=e.target.closest('[data-act]'),ed=e.target.closest('[data-edit]');
+  if(ed)openV(garage.list.find(v=>v.id===ed.dataset.edit));else if(a)act(a.dataset.act)});
+$('vList').addEventListener('keydown',e=>{const a=e.target.closest('[data-act]');if(a&&e.key==='Enter')act(a.dataset.act)});
+$('vChips').addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(a)act(a.dataset.act)});
+$('bSave').addEventListener('click',()=>{
+  const r=num($('bRef').value);if($('bRef').value&&!(r>0&&r<20)){$('bSrc').textContent='Geçerli bir L/100 km değeri yaz (ör. 2,1) ya da boş bırak.';return}
+  const b=$('bBrand').value,m=$('bModel').value,x=BIKES.find(y=>y.b===b&&y.m===m&&y.t===vType),p=normP($('vPlate').value);
+  const other=p&&findByPlate(p);if(other&&other.id!==vEdit){$('bSrc').textContent=`Bu plaka zaten "${vName(other)}" aracında kayıtlı.`;return}
+  const old=garage.list.find(v=>v.id===vEdit);
+  const plates=old?[...(old.plates||[])]:[];if(p){const k=plates.findIndex(x=>normP(x)===p);if(k>=0)plates.splice(k,1);plates.unshift(p)}else if(old&&plates.length)plates.shift();
+  const v={id:vEdit||vid(),t:vType,name:$('vName').value.trim().slice(0,40),plates,b:b||'Diğer',m:m||'',ref:r>0?+r.toFixed(2):null,s:x&&r>0&&Math.abs(x.v-r)<0.001?x.s:'U'};
+  if(!garage.list.length&&fills.length)fills.forEach(f=>{if(!f.v){f.v=v.id;f.u=Date.now();remotePut(f)}});saveLocal();
+  garage.list=old?garage.list.map(y=>y.id===v.id?v:y):garage.list.concat(v);if(!old)garage.active=v.id;
+  saveGarage(v);$('vForm').hidden=true;render();
+  const fresh=$('vList').querySelector(`[data-act="${CSS.escape(v.id)}"]`);if(fresh){fresh.closest('.veh').scrollIntoView({block:'center',behavior:'smooth'})}
+});
+$('vDel').addEventListener('click',()=>{const v=garage.list.find(y=>y.id===vEdit);if(!v)return;
+  const mine=fills.filter(f=>vOf(f)===v.id);
+  if(!vDelArm){vDelArm=true;$('vDel').textContent=mine.length?`${mine.length} dolumla sil?`:'Emin misin?';return}
+  mine.forEach(f=>remoteDel(f.id));fills=fills.filter(f=>vOf(f)!==v.id);saveLocal();
+  killVeh(v.id);$('vForm').hidden=true;render()});
+function migrateOld(v){return{list:[{id:'v1',name:'',plates:[],b:v.b,m:v.m,ref:v.ref,s:v.s,u:v.u||1}],active:'v1',u:v.u||1,dead:{}}}
+try{const g=JSON.parse(localStorage.getItem(KEY+'-garage')||'null');if(g&&Array.isArray(g.list))garage=g;
+  else{const v=JSON.parse(localStorage.getItem(KEY+'-bike')||'null');if(v&&v.ref>0)garage=migrateOld(v)}}catch(e){}
+syncActive();
+
+/* ---------- saklama ---------- */
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(fills))}catch(e){}}
+function loadLocal(){try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(v))fills=v.filter(ok)}catch(e){}}
+function ok(f){return f&&typeof f.id==='string'&&Number.isFinite(f.km)}
+function rows(snap){const arr=Array.isArray(snap)?snap:(snap?.docs||[]);
+  return arr.map(d=>{let v=typeof d?.data==='function'?d.data():(d?.data&&typeof d.data==='object'?d.data:d);return v?{...v,id:v.id||d.id}:null}).filter(ok)}
+async function remotePut(f){if(!col)return;try{await col.doc(f.id).set(f)}catch(e){}}
+async function remoteDel(id){if(!col)return;try{await col.doc(id).delete()}catch(e){}}
+async function connect(){
+  try{
+    db=await claude.use('db');const user=await claude.use('user');
+    if(!db||!user)return;const uid=await user.id();if(!uid)return;
+    col=db.collection('data/users/'+uid);
+    const timer=new Promise(r=>setTimeout(()=>r(null),10000));
+    const snap=await Promise.race([col.get(),timer]);if(snap===null)return;
+    const remote=rows(snap),m=new Map(remote.map(f=>[f.id,f]));
+    try{const arr=Array.isArray(snap)?snap:(snap?.docs||[]);const rv=new Map();
+      const take=(x)=>{if(!x||!x.id)return;const c=rv.get(x.id);if(!c||(x.u||0)>(c.u||0))rv.set(x.id,x)};
+      for(const d of arr){const v=typeof d?.data==='function'?d.data():(d?.data&&typeof d.data==='object'?d.data:d);if(!v)continue;
+        const did=d.id||v.id||'';
+        if(v.kind==='veh'||String(did).startsWith('_v_'))take({...v,id:v.id||String(did).slice(3)});
+        else if(v.id==='_ayar'||did==='_ayar'){const g=v.garage&&Array.isArray(v.garage.list)?v.garage:(v.ref>0?migrateOld(v):null);
+          if(g)g.list.forEach(x=>take({...x,u:x.u||g.u||1}))}}
+      const lv=new Map(garage.list.map(x=>[x.id,x]));garage.dead=garage.dead||{};
+      const ids=new Set([...rv.keys(),...lv.keys(),...Object.keys(garage.dead)]);const out=[],push=[];
+      for(const id of ids){const r=rv.get(id),l=lv.get(id),du=garage.dead[id]||0,ru=r?.u||0,lu=l?(l.u||0):-1;
+        if(du&&du>=ru&&du>=lu){if(!r?.del&&col)Promise.resolve().then(()=>col.doc('_v_'+id).set({id,kind:'veh',del:true,u:du})).catch(()=>{});continue}
+        if(r&&ru>=lu){if(r.del){garage.dead[id]=ru;continue}const {kind,...rest}=r;out.push(rest)}
+        else if(l){out.push(l);if(lu>ru)push.push(l)}}
+      garage.list=out;syncActive();try{localStorage.setItem(KEY+'-garage',JSON.stringify(garage))}catch(e){}
+      push.forEach(putVeh)}catch(e){}
+    for(const f of fills){const r=m.get(f.id);if(!r||(f.u||0)>(r.u||0)){m.set(f.id,f);remotePut(f)}}
+    fills=[...m.values()];saveLocal();render();
+  }catch(e){}
+}
+
+/* ---------- form ---------- */
+const F={km:$('fKm'),l:$('fL'),p:$('fP'),t:$('fT'),d:$('fD'),s:$('fS'),y:$('fY'),full:$('fFull')};
+let auto=null;
+function recalc(src){
+  const l=num(F.l.value),p=num(F.p.value),t=num(F.t.value);
+  if(auto&&auto!==src&&!F[auto].value)auto=null;
+  const want=src==='l'?(auto==='p'?'p':'t'):src==='t'?(auto==='p'?'p':'l'):(auto==='l'?'l':'t');
+  if(want==='t'&&l>0&&p>0&&(auto==='t'||!F.t.value)){F.t.value=(l*p).toFixed(2).replace('.',',');auto='t'}
+  else if(want==='l'&&t>0&&p>0&&(auto==='l'||!F.l.value)){F.l.value=(t/p).toFixed(2).replace('.',',');auto='l'}
+  else if(want==='p'&&l>0&&t>0&&(auto==='p'||!F.p.value)){F.p.value=(t/l).toFixed(2).replace('.',',');auto='p'}
+}
+['l','p','t'].forEach(k=>F[k].addEventListener('input',()=>{if(auto===k)auto=null;recalc(k)}));
+function status(m,err){$('fStatus').textContent=m;$('fStatus').className='status'+(err?' err':'')}
+function openForm(f){
+  editId=f?f.id:null;delArm=false;warnKey=null;imgBlob=null;auto=null;
+  $('fTitle').textContent=f?'Dolumu düzenle':'Yeni dolum';$('delBtn').hidden=!f;$('delBtn').textContent='Sil';
+  F.km.value=f?f.km:'';F.l.value=f&&f.l?String(f.l).replace('.',','):'';F.p.value=f&&f.p?String(f.p).replace('.',','):'';
+  F.t.value=f&&f.t?String(f.t).replace('.',','):'';F.d.value=f?f.d:today();F.s.value=f?f.s||'':'';F.y.value=f?f.y||'':'';F.full.checked=f?!!f.full:true;
+  pendingPlate=null;$('plateAsk').hidden=true;fillVSel(f?vOf(f):garage.active);
+  $('thumb').style.display='none';$('scanTxt').textContent='Fişin fotoğrafını seç; litre, fiyat, tutar, istasyon ve tarih otomatik dolsun.';
+  $('scanBox').style.display=sample===false?'none':'flex';status('');
+  $('sheet').classList.add('on');setTimeout(()=>(f?F.km:F.km).focus({preventScroll:true}),50);
+}
+function closeForm(){$('sheet').classList.remove('on')}
+$('addBtn').addEventListener('click',()=>openForm(null));
+$('closeBtn').addEventListener('click',closeForm);
+$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeForm()});
+$('hist').addEventListener('click',e=>{const r=e.target.closest('.row');if(r){const f=fills.find(x=>x.id===r.dataset.id);if(f)openForm(f)}});
+$('hist').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('.row');if(r)r.click()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeForm()});
+
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const km=Math.round(num(F.km.value)),l=num(F.l.value),p=num(F.p.value),t=num(F.t.value);
+  if(!(km>=0)||F.km.value.trim()==='')return status('Kilometreyi gir.',true);
+  if(!(l>0))return status('Litreyi gir (ya da tutar ve birim fiyatı).',true);
+  const fv=formV();if(fills.some(f=>f.km===km&&f.id!==editId&&vOf(f)===fv))return status('Bu kilometrede zaten bir kayıt var.',true);
+  const mx=Math.max(0,...fills.filter(f=>f.id!==editId&&vOf(f)===fv).map(f=>f.km));
+  const warn=(key,msg)=>{if(warnKey===key)return false;warnKey=key;status(msg+' Yine de kaydetmek için tekrar Kaydet\'e bas.',true);return true};
+  if(!editId&&garage.list.length>1&&fv!=='_new'){const lastOf=id=>{const k=fills.filter(f=>vOf(f)===id&&f.id!==editId).map(f=>f.km);return k.length?Math.max(...k):null};
+    const fits=id=>{const lk=lastOf(id);return lk!=null&&km>lk&&km-lk<=2500};const cur=lastOf(fv);
+    if(!fits(fv)&&cur!=null){const alt=garage.list.find(v=>v.id!==fv&&fits(v.id));
+      if(alt&&warn('veh'+fv+km,`Bu kilometre ${vName(alt)} aracına uyuyor (son kaydı ${lastOf(alt.id).toLocaleString('tr-TR')} km), seçili araç ise ${vName(garage.list.find(v=>v.id===fv))} (son ${cur.toLocaleString('tr-TR')} km).`))return}}
+  if(fv!=='_new'&&F.y.value.trim()){const cat=s=>/motorin|dizel|diesel/i.test(s)?'dizel':/lpg|otogaz/i.test(s)?'LPG':'benzin';
+    const prev=[...fills].filter(f=>vOf(f)===fv&&f.y&&f.id!==editId).sort((a,b)=>b.km-a.km)[0];
+    if(prev&&cat(prev.y)!==cat(F.y.value)&&warn('fuel'+fv+F.y.value,`Bu araca daha önce ${cat(prev.y)} aldın, bu fişte ${cat(F.y.value)} görünüyor. Doğru araç mı?`))return}
+  if(!editId&&km<mx&&warn('km'+fv+km,`Bu aracın son kaydı ${mx.toLocaleString('tr-TR')} km. Daha eski bir dolumsa sorun yok.`))return
+  const f={id:editId||('f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),km,l:+l.toFixed(3),
+    p:p>0?+p.toFixed(3):(t>0?+(t/l).toFixed(3):null),t:t>0?+t.toFixed(2):(p>0?+(l*p).toFixed(2):null),
+    d:F.d.value||today(),s:F.s.value.trim(),y:F.y.value.trim(),full:F.full.checked,u:Date.now()};
+  const vv=resolveV();if(vv){f.v=vv;if(vv!==garage.active)garage.active=vv;saveGarage()}
+  fills=fills.filter(x=>x.id!==f.id).concat(f);saveLocal();remotePut(f);render();closeForm();
+});
+$('delBtn').addEventListener('click',()=>{
+  if(!delArm){delArm=true;$('delBtn').textContent='Emin misin?';return}
+  const id=editId;fills=fills.filter(x=>x.id!==id);saveLocal();remoteDel(id);render();closeForm();
+});
+
+
+/* ---------- araç seçimi ve plaka eşleme ---------- */
+let pendingPlate=null;
+function fillVSel(sel){const L=garage.list;
+  $('fV').innerHTML=L.map(v=>`<option value="${esc(v.id)}">${esc(vName(v))}${v.plates?.[0]?' · '+esc(fmtP(v.plates[0])):''}</option>`).join('')+'<option value="_new">+ Yeni araç</option>';
+  $('fV').value=L.some(v=>v.id===sel)?sel:(L[0]?.id||'_new');$('fVWrap').hidden=L.length<2&&!pendingPlate}
+$('fV').addEventListener('change',()=>{warnKey=null;status('')});
+function formV(){const v=$('fV').value;return v==='_new'?'_new':(v||garage.active)}
+function resolveV(){let id=$('fV').value;
+  if(id==='_new'||(!garage.list.length)){const v={id:vid(),name:'',plates:pendingPlate?[pendingPlate]:[],b:'',m:'',ref:null,s:'U'};
+    if(!garage.list.length&&fills.length)fills.forEach(f=>{if(!f.v){f.v=v.id;f.u=Date.now();remotePut(f)}});garage.list=garage.list.concat(v);id=v.id;saveGarage(v)}
+  else if(pendingPlate){const v=garage.list.find(y=>y.id===id);if(v&&!findByPlate(pendingPlate)){v.plates=[pendingPlate,...(v.plates||[])];saveGarage(v)}}
+  pendingPlate=null;return id}
+function applyPlate(raw){const p=normP(raw);if(!/^\d{2}[A-ZÇĞİÖŞÜ]{1,3}\d{2,4}$/.test(p))return'';
+  const hit=findByPlate(p);
+  if(hit){$('fV').value=hit.id;return` · ${fmtP(p)} → ${vName(hit)}`}
+  const L=garage.list;
+  if(L.length===1&&!(L[0].plates||[]).length){L[0].plates=[p];saveGarage(L[0]);render();$('fV').value=L[0].id;return` · ${fmtP(p)} plakası ${vName(L[0])} ile eşleştirildi`}
+  pendingPlate=p;
+  if(!L.length){fillVSel('_new');$('fVWrap').hidden=true;return` · ${fmtP(p)} için yeni araç açılacak`}
+  fillVSel(garage.active);$('fVWrap').hidden=false;$('plateAsk').hidden=false;
+  $('plateAsk').textContent=`Fişteki ${fmtP(p)} plakası henüz bir araca bağlı değil. Aşağıdan hangi araç olduğunu seç; bu plaka o araca kaydedilir ve bir daha sorulmaz.`;
+  return''}
+
+/* ---------- fiş okuma ---------- */
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  try{const img=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=url});
+    const sc=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',.85));
+  }catch(e){return file}finally{setTimeout(()=>URL.revokeObjectURL(url),2000)}
+}
+function lev(a,b){const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);for(let j=1;j<=n;j++)d[0][j]=j;
+  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
+function parseReceipt(raw,knownPlates,knownStations){
+  const T=raw.toLocaleUpperCase('tr-TR'),lines=T.split(/\n/).map(s=>s.trim()).filter(Boolean),out={};
+  const fixNum=s=>s.replace(/[OQD]/g,'0').replace(/[B]/g,'8').replace(/[S]/g,'5').replace(/[IL|!]/g,'1').replace(/Z/g,'2').replace(/G/g,'6').replace(/\s+/g,'');
+  const toN=s=>{s=fixNum(s);const m=s.match(/(\d{1,3}(?:\.\d{3})*|\d+)[,.](\d{2,3})$/);if(!m)return NaN;return parseFloat(m[1].replace(/\./g,'')+'.'+m[2])};
+  // litre x fiyat
+  for(const ln of lines){const m=ln.match(/([\dOBSIL]{1,3}\s?[,.]\s?[\dOBSIL]{2,3})\s*(?:L\s*[T7I1]?|[^\dX×*]{1,4})\s*[X×*K]\s*([\dOBSIL]{1,3}\s?[,.]\s?[\dOBSIL]{2})/);
+    if(m){out.l=toN(m[1].replace(/\s/g,''));out.p=toN(m[2].replace(/\s/g,''));break}}
+  // tutar adayları
+  const cands=[];
+  for(const ln of lines){if(/TOPKDV|KDV/.test(ln))continue;
+    if(/TOPLAM|TUTAR|K\.?KART|NAK[İI]T|TAR\s*:/.test(ln)||/\*\s*[\dB]/.test(ln)){
+      const ms=ln.match(/[\dOBS]{1,3}(?:[.][\dOBS]{3})*\s?[,.]\s?[\dOBS]{2}(?!\d)/g)||[];
+      ms.forEach(x=>{const v=toN(x.replace(/\s/g,''));if(v>0)cands.push({v,w:/TOPLAM/.test(ln)?3:/TUTAR/.test(ln)?2:1})})}}
+  if(cands.length){const cnt={};cands.forEach(c=>{const k=c.v.toFixed(2);cnt[k]=(cnt[k]||0)+c.w});
+    let best=null;for(const k in cnt){const v=+k;let score=cnt[k];if(out.l>0&&out.p>0){const e=Math.abs(v-out.l*out.p)/v;score+=e<0.02?5:e<0.1?2:0}
+      if(!best||score>best.s)best={v,s:score}}out.t=best.v}
+  if(out.l>0&&out.t>0){const okT=(l,p)=>Math.abs(Math.round(l*p*100)/100-out.t)<=0.011;
+    if(!(out.p>0))out.p=+(out.t/out.l).toFixed(2);
+    else if(!okT(out.l,out.p)){const l2=+(out.t/out.p).toFixed(3),p2=+(out.t/out.l).toFixed(2);
+      const c=[[okT(l2,out.p)?0:1,Math.abs(l2-out.l)/out.l,'l',l2],[okT(out.l,p2)?0:1,Math.abs(p2-out.p)/out.p,'p',p2]].sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0];
+      if(c[1]<0.15)out[c[2]]=c[3];else out.p=p2}}
+  else if(out.p>0&&out.t>0&&!(out.l>0))out.l=+(out.t/out.p).toFixed(3);
+  // tarih
+  const dm=T.match(/(\d{2})[-./](\d{2})[-./](20\d{2})/);if(dm){const [_,d,m,y]=dm;if(+d<=31&&+m<=12)out.d=`${y}-${m}-${d}`}
+  // yakıt
+  const fuels=[[/ULTRA\s*FORCE\s*(EURO\s*D[İI]ESEL|D[İI]ESEL)/,'Ultra Force Euro Diesel'],[/ULTRA\s*FORCE\s*(\d{2,3})?/,'Ultra Force $1'],[/V\s*\/?\s*-?\s*MAX\s*D[İI]ESEL/,'V/Max Diesel'],[/V\s*\/?\s*-?\s*MAX/,'V/Max Kurşunsuz 95'],
+    [/V\s*-?\s*POWER\s*D[İI]ESEL/,'V-Power Diesel'],[/V\s*-?\s*POWER/,'V-Power'],[/FUEL\s*SAVE\s*D[İI]ESEL/,'FuelSave Diesel'],[/FUEL\s*SAVE/,'FuelSave Kurşunsuz 95'],[/ULTIMATE\s*D[İI]ESEL/,'Ultimate Diesel'],[/ULTIMATE/,'Ultimate Kurşunsuz'],
+    [/EXCELL[İI]UM\s*D[İI]ESEL/,'Excellium Diesel'],[/EXCELL[İI]UM/,'Excellium 95'],[/MOTOR[İI]N|D[İI]ZEL|D[İI]ESEL/,'Motorin'],[/LPG|OTOGAZ|AUTOGAS/,'LPG'],[/K[.\s]*BENZ[İI]N\s*(\d{2,3})|KURŞUNSUZ\s*(\d{2,3})|KURSUNSUZ\s*(\d{2,3})/,'Kurşunsuz $1$2$3'],[/BENZ[İI]N/,'Kurşunsuz 95']];
+  for(const [re,name] of fuels){const m=T.match(re);if(m){out.y=name.replace(/\$(\d)/g,(_,i)=>m[i]||'').replace(/\s+$/,'').replace(/(Ultra Force)\s*$/,'$1 95');break}}
+  // marka
+  const brands=[[/OPET|ULTRA\s*FORCE/,'Opet'],[/SHELL|V\s*-?\s*POWER|FUEL\s*SAVE/,'Shell'],[/PETROL\s*OF[İI]S|V\s*\/?\s*-?\s*MAX/,'Petrol Ofisi'],[/\bBP\b|ULTIMATE/,'BP'],[/TOTAL|EXCELL[İI]UM/,'TotalEnergies'],[/AYTEM[İI]Z/,'Aytemiz'],[/LUKO[İI]L/,'Lukoil'],[/\bMO[İI]L\b/,'Moil'],[/ALPET/,'Alpet'],[/KADO[İI]L/,'Kadoil'],[/SUNPET/,'Sunpet']];
+  let brand='';for(const [re,n] of brands)if(re.test(T)){brand=n;break}
+  let dist='';for(const ln of lines.slice(0,10)){const m=ln.match(/([A-ZÇĞİÖŞÜ]{3,})\s*\/\s*[A-ZÇĞİÖŞÜ1 ]{2,}/);if(m&&!/NO|VD/.test(m[1])){dist=m[1];break}}
+  const tc=s=>s.toLocaleLowerCase('tr-TR').replace(/(^|\s)\S/g,c=>c.toLocaleUpperCase('tr-TR'));
+  const ILCE='Adalar Arnavutköy Ataşehir Avcılar Bağcılar Bahçelievler Bakırköy Başakşehir Bayrampaşa Beşiktaş Beykoz Beylikdüzü Beyoğlu Büyükçekmece Çatalca Çekmeköy Esenler Esenyurt Eyüpsultan Fatih Gaziosmanpaşa Güngören Kadıköy Kağıthane Kartal Küçükçekmece Maltepe Pendik Sancaktepe Sarıyer Silivri Sultanbeyli Sultangazi Şile Şişli Tuzla Ümraniye Üsküdar Zeytinburnu Altındağ Çankaya Etimesgut Gölbaşı Keçiören Mamak Pursaklar Sincan Yenimahalle Polatlı Bornova Buca Çiğli Karşıyaka Konak Bayraklı Karabağlar Gaziemir Narlıdere Balçova Torbalı Menemen Osmangazi Nilüfer Yıldırım Gebze İzmit Gölcük Darıca Çayırova Muratpaşa Kepez Konyaaltı Selçuklu Meram Karatay Seyhan Çukurova Yüreğir Odunpazarı Tepebaşı Atakum İlkadım Şahinbey Şehitkamil Merkezefendi Pamukkale Tekirdağ Çorlu Çerkezköy Bodrum Fethiye Marmaris Alanya Manavgat Kuşadası Çeşme'.split(' ');
+  if(dist){let b=null;const dl=dist.toLocaleLowerCase('tr-TR');for(const n of ILCE){const dd=lev(dl,n.toLocaleLowerCase('tr-TR'));if(dd<=Math.max(1,Math.floor(n.length*0.3))&&(!b||dd<b.d))b={n,d:dd}}if(b)dist=b.n.toLocaleUpperCase('tr-TR')}
+  let st=[brand,dist&&tc(dist)].filter(Boolean).join(' ');
+  if(st&&knownStations&&knownStations.length){const k=s=>s.toLocaleLowerCase('tr-TR');let b=null;
+    for(const s of knownStations){const dd=lev(k(s),k(st));if(dd<=Math.max(2,Math.floor(st.length*0.2))&&(!b||dd<b.d))b={s,d:dd}}
+    if(!b&&brand&&dist){for(const s of knownStations){if(k(s).startsWith(k(brand))){const tail=k(s).slice(brand.length).trim(),dd=lev(tail,k(dist));if(dd<=2&&(!b||dd<b.d))b={s,d:dd}}}}
+    if(b)st=b.s}
+  if(st)out.s=st;
+  // plaka
+  const toks=T.replace(/[^A-Z0-9ÇĞİÖŞÜ\s]/g,' ').split(/\s+/).filter(x=>x.length>=5&&x.length<=9);
+  const canon=s=>s.replace(/O/g,'0').replace(/I/g,'1').replace(/Z/g,'2').replace(/S/g,'5').replace(/G/g,'6').replace(/B/g,'8');
+  const strict=/^(0[1-9]|[1-7]\d|8[01])([A-ZÇĞİÖŞÜ]{1,3})(\d{2,4})$/;
+  for(const t of toks)if(strict.test(t)){out.plaka=t;out.plakaKesin=true;break}
+  if(!out.plaka&&knownPlates&&knownPlates.length){let b=null;
+    for(const t of toks)for(const p of knownPlates){const dd=lev(canon(t),canon(p));if(dd<=2&&(!b||dd<b.d))b={p,d:dd}}
+    if(b)out.plaka=b.p}
+  return out}
+
+
+let tess=null;
+function loadTess(){if(window.Tesseract)return Promise.resolve();return new Promise((r,j)=>{const s=document.createElement('script');s.src='vendor/tesseract.min.js';s.onload=r;s.onerror=j;document.head.appendChild(s)})}
+async function getWorker(){if(tess)return tess;await loadTess();const base=new URL('./',location.href).href;tess=await Tesseract.createWorker('tur',1,{workerPath:base+'vendor/worker.min.js',corePath:base+'vendor/',langPath:base+'lang/',gzip:true,workerBlobURL:false});return tess}
+async function prep(file){const url=URL.createObjectURL(file);
+  try{const img=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=url});
+    const sc=2000/Math.max(img.width,img.height),c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+    const g=c.getContext('2d');g.drawImage(img,0,0,c.width,c.height);const d=g.getImageData(0,0,c.width,c.height),a=d.data,hist=new Array(256).fill(0);
+    for(let i=0;i<a.length;i+=4){const y=Math.round(.299*a[i]+.587*a[i+1]+.114*a[i+2]);a[i]=y;hist[y]++}
+    const n=a.length/4;let lo=0,hi=255,acc=0;while(acc<n*.02&&lo<255)acc+=hist[lo++];acc=0;while(acc<n*.02&&hi>0)acc+=hist[hi--];
+    const k=255/Math.max(1,hi-lo);for(let i=0;i<a.length;i+=4){const v=Math.max(0,Math.min(255,(a[i]-lo)*k));a[i]=a[i+1]=a[i+2]=v}
+    g.putImageData(d,0,0);return c}finally{setTimeout(()=>URL.revokeObjectURL(url),2000)}}
+$('file').addEventListener('change',async e=>{
+  const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;
+  $('thumb').src=URL.createObjectURL(file);$('thumb').style.display='block';
+  $('scanTxt').textContent=tess?'Fiş okunuyor…':'Fiş okunuyor… (ilk seferde okuma modülü indiriliyor, biraz sürebilir)';
+  try{
+    const [w,canvas]=await Promise.all([getWorker(),prep(file)]);
+    const r=await w.recognize(canvas);
+    const plates=garage.list.flatMap(v=>v.plates||[]),stations=[...$('stList').options].map(o=>o.value);
+    const j=parseReceipt(r.data.text||'',plates,stations);
+    const put=(el,v)=>{if(v!=null&&v!==''&&!el.value)el.value=v};
+    const n=v=>Number.isFinite(v)&&v>0?String(v).replace('.',','):null;
+    put(F.l,n(j.l));put(F.p,n(j.p));put(F.t,n(j.t));if(j.d)F.d.value=j.d;put(F.s,j.s);put(F.y,j.y);auto=null;recalc('l');
+    const pm=j.plaka?applyPlate(j.plaka):'';const got=['l','t'].filter(k=>j[k]>0).length;
+    $('scanTxt').textContent=got?('Fiş okundu'+pm+'. '+(j.d?'':'Tarihi kontrol et. ')+'Değerleri kontrol et, kilometreyi gir.'):'Fişten rakam okunamadı. Fişi düz tutup daha yakından, iyi ışıkta çek ya da elle gir.';
+    if(!F.km.value)F.km.focus({preventScroll:true});
+  }catch(err){$('scanTxt').textContent=navigator.onLine?'Fiş okunamadı. Tekrar dene ya da elle gir.':'Fiş okuma modülü ilk kullanımda internet ister. Bağlanınca tekrar dene ya da elle gir.'}
+});
+sample='ocr';
+
+/* ---------- yedek ---------- */
+$('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('backup').value);$('bkStatus').textContent='Kopyalandı.'}
+  catch(e){$('backup').select();$('bkStatus').textContent='Metin seçildi, kopyala diyebilirsin.'}});
+$('importBtn').addEventListener('click',()=>{
+  try{let v=JSON.parse($('backup').value);if(v&&Array.isArray(v.fills)){if(v.garage&&Array.isArray(v.garage.list)&&v.garage.list.length){const now=Date.now();v.garage.list.forEach(x=>{if(!garage.list.some(y=>y.id===x.id))garage.list.push(x)});saveGarage(...garage.list)}v=v.fills}
+    if(!Array.isArray(v))throw 0;const good=v.filter(ok);
+    const m=new Map(fills.map(f=>[f.id,f]));good.forEach(f=>{f.u=f.u||Date.now();m.set(f.id,f);remotePut(f)});
+    fills=[...m.values()];saveLocal();render();$('bkStatus').textContent=`${good.length} kayıt yüklendi.`}
+  catch(e){$('bkStatus').textContent='Metin okunamadı; yedekten kopyaladığın metnin tamamını yapıştır.'}
+});
+
+$('dlBtn').addEventListener('click',async()=>{const txt=JSON.stringify({fills,garage},null,1),name=`yakit-defteri-yedek-${today()}.json`;
+  const blob=new Blob([txt],{type:'application/json'});
+  try{const f=new File([blob],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Yakıt Defteri yedeği'});$('bkStatus').textContent='Yedek paylaşıldı.';return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();$('bkStatus').textContent='Yedek indirildi.'});
+$('upFile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;$('backup').value=await f.text();$('importBtn').click()});
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+loadLocal();render();
+}
+</script>
+</body>
+</html>
